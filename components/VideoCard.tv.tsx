@@ -313,8 +313,9 @@ const styles = StyleSheet.create({
   },
   yearBadge: {
     position: "absolute",
+    // 年份放在封面左上角
     top: 8,
-    right: 8,
+    left: 8,
     backgroundColor: "rgba(0, 0, 0, 0.7)",
     borderRadius: 6,
     paddingHorizontal: 6,
@@ -322,7 +323,8 @@ const styles = StyleSheet.create({
   },
   sourceNameBadge: {
     position: "absolute",
-    top: 8,
+    // 左上角让给年份，来源标签移到左下角，避免两个角标叠在一起
+    bottom: 8,
     left: 8,
     backgroundColor: "rgba(0, 0, 0, 0.7)",
     borderRadius: 6,
