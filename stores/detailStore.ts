@@ -9,6 +9,27 @@ const logger = Logger.withTag('DetailStore');
 
 export type SearchResultWithResolution = SearchResult & { resolution?: string | null };
 
+// 画质评分：优先按真实帧宽判断（"1920×800" 这种宽银幕也算 1080 档），兼容老格式 "1080p"
+const resolutionScore = (res?: string | null): number => {
+  if (!res) return 0;
+  const sizeMatch = res.match(/(\d{2,4})\s*[×xX*]\s*(\d{2,4})/);
+  if (sizeMatch) {
+    const width = parseInt(sizeMatch[1], 10);
+    const height = parseInt(sizeMatch[2], 10);
+    if (width >= 3840) return 100;
+    if (width >= 2560) return 90;
+    if (width >= 1900) return 80 + Math.min(height, 1080) / 100;
+    if (width >= 1280) return 60;
+    if (width >= 850) return 40;
+    return 20;
+  }
+  if (res.includes('1080')) return 80;
+  if (res.includes('720')) return 60;
+  if (res.includes('480')) return 40;
+  if (res.includes('360')) return 20;
+  return 0;
+};
+
 interface DetailState {
   q: string | null;
   searchResults: SearchResultWithResolution[];
@@ -95,7 +116,11 @@ const useDetailStore = create<DetailState>((set, get) => ({
       set((state) => {
         const existingSources = new Set(state.searchResults.map((r) => r.source));
         const newResults = resultsWithResolution.filter((r) => !existingSources.has(r.source));
-        const finalResults = merge ? [...state.searchResults, ...newResults] : resultsWithResolution;
+        const mergedResults = merge ? [...state.searchResults, ...newResults] : resultsWithResolution;
+        // 播放源按画质从高到低排，用户第一眼看到的就是最清楚的那条
+        const finalResults = [...mergedResults].sort(
+          (a, b) => resolutionScore(b.resolution) - resolutionScore(a.resolution)
+        );
 
         return {
           searchResults: finalResults,
@@ -379,21 +404,9 @@ const useDetailStore = create<DetailState>((set, get) => ({
       return null;
     }
     
-    // 优先选择有高分辨率的source
+    // 优先选择画质更高的 source
     const sortedSources = availableSources.sort((a, b) => {
-      const aResolution = a.resolution || '';
-      const bResolution = b.resolution || '';
-      
-      // 优先级: 1080p > 720p > 其他 > 无分辨率
-      const resolutionPriority = (res: string) => {
-        if (res.includes('1080')) return 4;
-        if (res.includes('720')) return 3;
-        if (res.includes('480')) return 2;
-        if (res.includes('360')) return 1;
-        return 0;
-      };
-      
-      return resolutionPriority(bResolution) - resolutionPriority(aResolution);
+      return resolutionScore(b.resolution) - resolutionScore(a.resolution);
     });
     
     const selectedSource = sortedSources[0];
